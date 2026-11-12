@@ -2,8 +2,8 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src https:">
-<title>Wall-e</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>Wall-e 2</title>
 <link rel="stylesheet" href="chat.css">
 </head>
 <body>
@@ -13,29 +13,19 @@
     <span class="light off"></span><span class="light off"></span>
   </div>
   <div class="titles">
-    <div class="title">Wall-e</div>
+    <div class="title">Wall-e 2</div>
     <div class="state" id="state"><span class="dot"></span><span id="stateText">Idle</span></div>
     <div class="folder" id="folder"></div>
   </div>
   <div class="hactions">
     <button id="btnSnip" class="hbtn">Snip</button>
     <button id="btnNew" class="hbtn">New</button>
-    <button id="btnControls" class="hbtn" title="Show or hide the agent, skills, usage and mode controls" aria-expanded="true">Hide</button>
   </div>
 </header>
 <div id="controls">
 <div class="agentrow">
   <label for="agentSelect">Agent</label>
   <select id="agentSelect"></select>
-</div>
-<div class="agentrow skillrow">
-  <label for="skillBtn">Skills</label>
-  <button id="skillBtn" class="skillbtn" aria-haspopup="true" aria-expanded="false" title="Switch on the skills to focus on">Off</button>
-  <div id="skillPanel" class="skillpanel" hidden></div>
-</div>
-<div class="quota" id="quota" title="How much of your Claude limit is used">
-  <div class="qrow"><span>Session</span><div class="qbar"><i id="qSession"></i></div><span id="qSessionPct">--</span></div>
-  <div class="qrow"><span>Week</span><div class="qbar"><i id="qWeek"></i></div><span id="qWeekPct">--</span></div>
 </div>
 <div class="modes" role="radiogroup" aria-label="Mode">
   <button class="mode" data-mode="chat" role="radio">Chat</button>
@@ -45,26 +35,6 @@
 </div>
 </div>
 <main id="messages"></main>
-<div id="wave" class="wave" hidden aria-hidden="true">
-  <svg viewBox="0 0 64 64" width="100%" height="100%">
-    <g class="hand" fill="currentColor">
-      <rect x="20" y="6" width="6" height="30" rx="3"/>
-      <rect x="28" y="2" width="6" height="34" rx="3"/>
-      <rect x="36" y="4" width="6" height="32" rx="3"/>
-      <rect x="44" y="10" width="6" height="26" rx="3"/>
-      <rect x="12" y="26" width="8" height="18" rx="4"/>
-      <rect x="18" y="24" width="34" height="28" rx="12"/>
-      <rect x="24" y="50" width="22" height="12" rx="4"/>
-    </g>
-  </svg>
-</div>
-<div id="player" hidden>
-  <div id="track"></div>
-  <button id="btnPlay" class="icon" title="Pause / resume" aria-label="Pause or resume">❚❚</button>
-  <button id="btnNext" class="icon" title="Next" aria-label="Next">»</button>
-  <button id="btnStopMusic" class="icon" title="Stop music" aria-label="Stop music">×</button>
-  <audio id="audio"></audio>
-</div>
 <div id="activity" hidden></div>
 <div id="attachments" hidden></div>
 <footer>
@@ -75,9 +45,6 @@
   </div>
 </footer>
 <script src="tidy.js"></script>
-<script src="musiccmd.js"></script>
-<script src="player.js"></script>
-<script src="health.js"></script>
 <script src="chat.js"></script>
 </body>
 </html>

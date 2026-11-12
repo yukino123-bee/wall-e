@@ -4,8 +4,6 @@ const { app, ipcMain, Menu } = require('electron');
 const { state, fromWindow } = require('./state');
 const { TOGGLE_SIZE, positionChat, toggleChat } = require('./windows');
 const { startSnip } = require('./snip');
-const autostart = require('./autostart');
-const settings = require('./settings');
 const chat = require('./chat');
 
 let dragStart = null;
@@ -35,10 +33,6 @@ function register() {
     Menu.buildFromTemplate([
       { label: 'Snip screen', click: () => startSnip() },
       { label: 'New chat', click: () => chat.newChat() },
-      { label: 'Start at login', type: 'checkbox', checked: autostart.enabled(), click: (item) => {
-        autostart.apply(item.checked);
-        settings.update({ autostart: item.checked });
-      } },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
     ]).popup({ window: state.toggleWin });

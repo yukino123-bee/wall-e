@@ -19,23 +19,14 @@ contextBridge.exposeInMainWorld('api', {
   snipDone: (rect) => ipcRenderer.send('snip:done', rect),
   snipCancel: () => ipcRenderer.send('snip:cancel'),
 
-  // pointer ring (show me where ...)
-  onPointer: (cb) => on('pointer:show', cb),
-
   // chat
   getInfo: () => ipcRenderer.invoke('app:info'),
-  quota: () => ipcRenderer.invoke('quota:get'),
   selectAgent: (id) => ipcRenderer.invoke('agent:select', id),
   send: (payload) => ipcRenderer.invoke('chat:send', payload),
   getFilePath: (file) => webUtils.getPathForFile(file),
   stop: () => ipcRenderer.send('chat:stop'),
   newChat: () => ipcRenderer.send('chat:new'),
   closeChat: () => ipcRenderer.send('chat:close'),
-  musicSearch: (q) => ipcRenderer.invoke('music:search', q),
-  musicStream: (id) => ipcRenderer.invoke('music:stream', id),
-  evolvePending: () => ipcRenderer.invoke('evolve:pending'),
-  evolveDecide: (approve, reason) => ipcRenderer.invoke('evolve:decide', { approve, reason }),
-  actAnswer: (id, yes) => ipcRenderer.send('look:act-answer', { id, yes }),
   showChat: () => ipcRenderer.send('chat:show'),
   onToggleWorking: (cb) => on('toggle:working', cb),
   startSnip: () => ipcRenderer.send('snip:start'),

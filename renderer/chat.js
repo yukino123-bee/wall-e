@@ -1,21 +1,17 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const els = {
-  folder: $('folder'), state: $('state'), stateText: $('stateText'), agent: $('agentSelect'), skillBtn: $('skillBtn'), skillPanel: $('skillPanel'),
+  folder: $('folder'), state: $('state'), stateText: $('stateText'), agent: $('agentSelect'),
   messages: $('messages'), attachments: $('attachments'), input: $('input'),
-  activity: $('activity'), send: $('btnSend'), stop: $('btnStop'), wave: $('wave'),
+  activity: $('activity'), send: $('btnSend'), stop: $('btnStop'),
 };
 
 let info = { agents: [] };
 let currentAgent = '';
 let attachments = [];
 let mode = 'chat';
-let skillOn = []; // names of the skill groups switched on in the Skills panel
 let runMode = 'chat';
 let busy = false;
-let operating = false; // "operate: <task>" is working on the screen; Stop ends it
-let watching = false; // "watch my screen", a screen alert or the mic ("start listening") is on
-const watchers = {}; // which of them is on
 let cliBlock = null;
 let cliRaw = '';
 
@@ -65,17 +61,12 @@ async function useModeAgent() {
 
 function refreshUi() {
   els.send.disabled = false;
-  els.stop.hidden = !((busy && cliBlock) || operating);
+  els.stop.hidden = !(busy && cliBlock);
 }
 
-
 function updateState() {
-  const working = busy || operating;
-  let label = working ? WORKING_LABEL[runMode] + '...' : 'Idle';
-  if (operating && !busy) label = 'Working on your screen...';
-  if (!working && watching) label = watchers.mic && !watchers.screen && !watchers.alert ? 'Listening for "Hey Wall-e"' : 'Watching your screen';
-  els.stateText.textContent = label;
-  els.state.classList.toggle('active', working);
+  els.stateText.textContent = busy ? WORKING_LABEL[runMode] + '...' : 'Idle';
+  els.state.classList.toggle('active', busy);
 }
 
 async function pickAgent(id) {
@@ -86,34 +77,11 @@ async function pickAgent(id) {
   renderEmpty();
 }
 
-// A finished task that Mark has not looked at yet: after a while, a hand waves in the background
-const WAVE_AFTER_MS = 40000;
-let waveTimer = null;
-
-function scheduleWave() {
-  clearTimeout(waveTimer);
-  waveTimer = setTimeout(() => { els.wave.hidden = false; }, WAVE_AFTER_MS);
-}
-
-function hideWave() {
-  clearTimeout(waveTimer);
-  waveTimer = null;
-  els.wave.hidden = true;
-}
-
 function setBusy(v) {
-  const wasBusy = busy;
   busy = v;
   if (!v) cliBlock = null;
-  if (v) hideWave();
-  else if (wasBusy) scheduleWave(); // only a task that just finished, not a cleared chat
   updateState();
   refreshUi();
-}
-
-// Any touch of the panel means the reply was seen, so the wave goes away
-for (const type of ['pointerdown', 'keydown', 'wheel', 'focus']) {
-  window.addEventListener(type, hideWave, { passive: true });
 }
 
 function renderAttachments() {
@@ -188,98 +156,9 @@ function handleEvent(ev) {
       refreshUi();
       break;
     case 'error': add(el('div', 'msg error', ev.message)); break;
-    case 'proposal': showProposal(ev.proposal); break;
-    case 'act-ask': showActAsk(ev); break;
-    case 'act-ask-end': { const c = document.getElementById('act-ask-' + ev.id); if (c) c.remove(); break; }
-    case 'health': add(window.createHealthCard(ev.data)); break;
-    case 'operate': operating = Boolean(ev.on); refreshUi(); updateState(); break;
-    case 'watching':
-      watchers[ev.source || 'screen'] = Boolean(ev.on);
-      watching = Object.values(watchers).some(Boolean);
-      updateState();
-      break;
-    case 'heard': { // Mark said "Hey Wall-e, ..." (src/listen.js); it goes out like a typed message
-      const music = window.parseMusic(ev.text);
-      addUser(ev.text, []);
-      if (music) runMusic(music);
-      else enqueue({ text: ev.text, images: [], mode, voice: true, lang: ev.lang });
-      break;
-    }
-    case 'auto-send': // Wall-e sends this itself (the task picked up after a usage limit); it waits behind a running reply
-      addUser(ev.text, []);
-      enqueue({ text: ev.text, images: [], mode: ev.mode || mode });
-      break;
     case 'done': setBusy(false); setActivity(''); sendNext(); break;
     default: break;
   }
-}
-
-// An upgrade the agent made on its own: nothing is changed until Mark answers here.
-function showProposal(p) {
-  if (!p || document.getElementById('proposal-' + p.id)) return;
-  const card = el('div', 'msg proposal');
-  card.id = 'proposal-' + p.id;
-  card.appendChild(el('div', 'p-title', 'Upgrade idea: ' + p.title));
-  if (p.goal) card.appendChild(el('div', 'p-line', 'Goal: ' + p.goal));
-  card.appendChild(el('div', null, p.why));
-  if (p.evidence) card.appendChild(el('div', 'p-line', 'Checked: ' + p.evidence));
-  if (p.risk) card.appendChild(el('div', 'p-line', 'Risk: ' + p.risk));
-  card.appendChild(el('div', 'p-line', p.checks + ' Files: ' + p.files.join(', ')));
-  if (p.touchesGate) card.appendChild(el('div', 'p-warn', 'This changes the self-upgrade rules themselves. Read it carefully.'));
-  const reason = el('input');
-  reason.placeholder = 'Reason if you say no (optional)';
-  const row = el('div', 'p-row');
-  const yes = el('button', 'primary', 'Approve');
-  const no = el('button', null, 'Reject');
-  const answer = async (approve) => {
-    yes.disabled = true;
-    no.disabled = true;
-    const res = await window.api.evolveDecide(approve, reason.value);
-    if (res.ok) { card.remove(); add(el('div', 'msg status', res.message)); return; }
-    yes.disabled = false;
-    no.disabled = false;
-    add(el('div', 'msg error', res.message));
-  };
-  yes.addEventListener('click', () => answer(true));
-  no.addEventListener('click', () => answer(false));
-  row.append(yes, no);
-  card.append(reason, row);
-  add(card);
-}
-
-// The agent asks to use the mouse and keyboard during Mark's task; nothing happens until he answers here.
-function showActAsk({ id, text }) {
-  const card = el('div', 'msg proposal');
-  card.id = 'act-ask-' + id;
-  card.appendChild(el('div', null, text));
-  const row = el('div', 'p-row');
-  const yes = el('button', 'primary', 'Allow for this task');
-  const no = el('button', null, 'No');
-  const answer = (allow) => {
-    window.api.actAnswer(id, allow);
-    card.remove();
-    add(el('div', 'msg status', allow ? 'Allowed for this task.' : 'Not allowed.'));
-  };
-  yes.addEventListener('click', () => answer(true));
-  no.addEventListener('click', () => answer(false));
-  row.append(yes, no);
-  card.appendChild(row);
-  add(card);
-}
-
-async function showPendingProposal() {
-  try { showProposal(await window.api.evolvePending()); } catch { /* no proposal */ }
-}
-
-// Music commands are handled here, so they are instant and never reach the agent.
-const player = window.createPlayer({
-  onMessage(text) { add(el('div', 'msg status', text)); },
-});
-
-function runMusic({ cmd, query }) {
-  if (cmd === 'play') { player.play(query); add(el('div', 'msg status', `Playing "${query}"`)); }
-  else if (cmd === 'ask') { add(el('div', 'msg status', 'What should I play? Say "play" and a song or artist.')); }
-  else player[cmd]();
 }
 
 // Messages typed while the agent is working wait here and go out one by one when it finishes.
@@ -290,11 +169,11 @@ function sendNext() {
   if (next) dispatch(next);
 }
 
-async function dispatch({ text, images, mode: sendMode, voice = false, lang = '' }) {
+async function dispatch({ text, images, mode: sendMode }) {
   setBusy(true);
   try {
     runMode = sendMode;
-    await window.api.send({ text, images, mode: sendMode, voice, lang, skills: selectedSkills() });
+    await window.api.send({ text, images, mode: sendMode });
   } catch (err) {
     add(el('div', 'msg error', String(err.message || err)));
     setBusy(false);
@@ -308,8 +187,6 @@ async function send() {
   els.input.value = '';
   attachments = [];
   renderAttachments();
-  const music = images.length ? null : window.parseMusic(text);
-  if (music) { addUser(text, []); runMusic(music); return; }
   addUser(text, images);
   enqueue({ text, images, mode });
 }
@@ -329,41 +206,6 @@ function fillAgents() {
   els.agent.value = currentAgent;
 }
 
-// The Skills panel: one switch per group. Switched-on groups are used for every message until switched off.
-function selectedSkills() {
-  return (info.skillGroups || []).filter((g) => skillOn.includes(g.name)).flatMap((g) => g.skills);
-}
-
-function renderSkills() {
-  const names = skillOn.filter((n) => info.skillGroups.some((g) => g.name === n));
-  els.skillBtn.textContent = names.length ? names.join(', ') : 'Off';
-  els.skillPanel.textContent = '';
-  for (const g of info.skillGroups || []) {
-    const row = el('div', 'srow');
-    const label = el('span', null, g.name);
-    label.appendChild(el('small', null, `(${g.skills.length})`));
-    const sw = el('button', 'switch');
-    sw.setAttribute('role', 'switch');
-    sw.setAttribute('aria-label', g.name);
-    sw.setAttribute('aria-checked', String(skillOn.includes(g.name)));
-    sw.addEventListener('click', (e) => {
-      e.stopPropagation(); // the panel is rebuilt below, so the outside-click check must not see this click
-      skillOn = skillOn.includes(g.name) ? skillOn.filter((n) => n !== g.name) : [...skillOn, g.name];
-      try { localStorage.setItem('skillGroups', JSON.stringify(skillOn)); } catch { /* storage unavailable */ }
-      renderSkills();
-      setActivity(skillOn.length ? `Focus: ${skillOn.join(', ')}` : 'Focus: no skills');
-    });
-    row.append(label, sw);
-    els.skillPanel.appendChild(row);
-  }
-}
-
-function toggleSkillPanel(open = els.skillPanel.hidden) {
-  els.skillPanel.hidden = !open;
-  els.skillBtn.setAttribute('aria-expanded', String(open));
-}
-
-
 function renderEmpty() {
   const old = $('empty');
   if (old) old.remove();
@@ -382,52 +224,18 @@ function renderEmpty() {
   els.messages.appendChild(box);
 }
 
-// Usage bars: refreshed every 30 seconds from the session logs.
-async function refreshQuota() {
-  let q = null;
-  try { q = await window.api.quota(); } catch { /* try again on the next tick */ }
-  if (!q) return;
-  for (const [key, w] of [['Session', q.session], ['Week', q.week]]) {
-    const bar = $('q' + key);
-    bar.style.width = `${w.pct}%`;
-    bar.className = w.pct >= 90 ? 'full' : w.pct >= 75 ? 'high' : '';
-    $('q' + key + 'Pct').textContent = `${w.pct}%`;
-  }
-  const resets = (r) => (r ? new Date(r).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'no session running');
-  $('quota').title = `Session resets: ${resets(q.session.resetsAt)}. Week resets: ${resets(q.week.resetsAt)}.`;
-}
-
 async function init() {
   info = await window.api.getInfo();
   currentAgent = info.selected;
-  try { const saved = JSON.parse(localStorage.getItem('skillGroups') || '[]'); if (Array.isArray(saved)) skillOn = saved; } catch { /* storage unavailable or bad value */ }
-  renderSkills();
-  refreshQuota();
-  setInterval(refreshQuota, 30000);
-  els.folder.textContent = info.workdir.length > 30 ? '\u2026' + info.workdir.slice(-29) : info.workdir;
+  els.folder.textContent = info.workdir.length > 30 ? '…' + info.workdir.slice(-29) : info.workdir;
   els.folder.title = info.workdir;
   fillAgents();
   refreshUi();
   useModeAgent();
   renderEmpty();
-  showPendingProposal();
 }
 
 els.agent.addEventListener('change', () => pickAgent(els.agent.value));
-
-// The controls block (Agent, Skills, usage, Mode) can be hidden to give the messages more room. Remembered.
-function setControlsOpen(open) {
-  $('controls').hidden = !open;
-  $('btnControls').textContent = open ? 'Hide' : 'Show';
-  $('btnControls').setAttribute('aria-expanded', String(open));
-  try { localStorage.setItem('controlsOpen', open ? '1' : '0'); } catch { /* storage unavailable */ }
-}
-$('btnControls').addEventListener('click', () => setControlsOpen($('controls').hidden));
-setControlsOpen(localStorage.getItem('controlsOpen') !== '0');
-
-els.skillBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleSkillPanel(); });
-document.addEventListener('click', (e) => { if (!els.skillPanel.hidden && !els.skillPanel.contains(e.target)) toggleSkillPanel(false); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleSkillPanel(false); });
 
 els.input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -501,7 +309,6 @@ window.api.onSnip((url) => {
   els.input.focus();
 });
 window.api.onReset(() => {
-  player.stop();
   setActivity('');
   els.messages.textContent = '';
   attachments = [];
@@ -509,7 +316,6 @@ window.api.onReset(() => {
   queued = [];
   setBusy(false);
   renderEmpty();
-  showPendingProposal();
 });
 
 for (const b of document.querySelectorAll('button.mode')) b.addEventListener('click', () => setMode(b.dataset.mode));

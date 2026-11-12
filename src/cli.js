@@ -11,13 +11,6 @@ const A = require('./agents');
 const P = require('./platform');
 const log = require('./log');
 const settings = require('./settings');
-const memory = require('./memory');
-const memoryLib = require('./memory-lib');
-const lookLib = require('./look-lib');
-const studyLib = require('./study-lib');
-const undoLib = require('./undo-lib');
-const workedLib = require('./worked-lib');
-const chatsLib = require('./chats-lib');
 const { state, emit } = require('./state');
 
 const WORKDIR = process.env.AGENT_WORKDIR || path.join(os.homedir(), 'agent-workspace');
@@ -188,27 +181,12 @@ async function runCli(id, text, images, mode, retried) {
     prompt += '\n\nScreenshots of my screen (read these image files):\n' + saveSnips(images).join('\n') + '\n' + SNIP_NOTICE;
   }
   const about = selfInfo();
-  const notes = memoryLib.context(memory.read(WORKDIR));
-  const past = chatsLib.agentNote(path.join(__dirname, 'chats-search.js'), chatsLib.transcriptDir(WORKDIR));
-  const worked = workedLib.agentNote(workedLib.load(path.join(WORKDIR, 'projects-worked.json'), path.join(WORKDIR, 'undo')));
-  // src/look.js serves these screenshot requests
-  const look = settings.get('agentLook') ? ' ' + lookLib.agentNote(path.join(__dirname, 'look.sh'), path.join(WORKDIR, 'look')) : '';
-  let study = '';
-  if (mode === 'video') { try { study = ' ' + studyLib.agentNote(path.join(WORKDIR, 'video-research'), fs.readdirSync(path.join(WORKDIR, 'video-research'))); } catch { /* nothing gathered yet */ } }
-  prompt = settings.get('stylePrompt') + ' ' + MODE_PROMPTS[mode] + study.trimEnd() + (about ? ' ' + about : '') + look + ' ' + past + (worked ? ' ' + worked : '') + (notes ? '\n\n' + notes : '') + '\n\n' + prompt;
+  prompt = settings.get('stylePrompt') + ' ' + MODE_PROMPTS[mode] + (about ? ' ' + about : '') + '\n\n' + prompt;
 
   // Both modes use the agent's full-permission arguments (background agents cannot ask, so a read-only mode just gets denied).
   const args = [...def.args];
   // The video tools (Concat) take time to start; only Video Edit needs them.
   if (def.format === 'claude-stream' && mode !== 'video') args.push('--strict-mcp-config');
-  // A hook saves each file before Claude changes it, so "undo that" can put it back (src/undo-lib.js).
-  if (def.format === 'claude-stream') {
-    const dir = undoLib.begin(path.join(WORKDIR, 'undo'), String(text).split('My message:\n').pop(), Date.now());
-    const file = path.join(dir, 'settings.json');
-    fs.writeFileSync(file, JSON.stringify(undoLib.hookSettings(path.join(__dirname, 'undo-hook.js'), dir)));
-    args.push('--settings', JSON.stringify(file));
-    prompt = undoLib.AGENT_NOTE + ' ' + prompt;
-  }
   const book = loadSessions();
   const byId = A.usesSessionIds(def);
   let sess = book[id];
@@ -216,7 +194,6 @@ async function runCli(id, text, images, mode, retried) {
   let fresh = false;
   const limit = settings.get('chatFreshAtTokens');
   if (byId && sess && sess.started && limit > 0 && sess.tokens > limit) {
-    try { prompt = chatsLib.carryNote(chatsLib.turns(fs.readFileSync(path.join(chatsLib.transcriptDir(WORKDIR), sess.id + '.jsonl'), 'utf8'))) + ' ' + prompt; } catch { /* no transcript: start fresh without it */ }
     log.info(`${id}: conversation at ${sess.tokens} tokens, starting a fresh one`);
     delete book[id];
     sess = null;
