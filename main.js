@@ -12,6 +12,7 @@ const cli = require('./src/cli');
 const chat = require('./src/chat');
 const snip = require('./src/snip');
 const toggle = require('./src/toggle');
+const remote = require('./src/remote');
 const { state } = require('./src/state');
 const { createToggle, createChat, showChat } = require('./src/windows');
 
@@ -54,7 +55,9 @@ if (needsX11) {
     cli.purgeSnips(false); // anything left over from a crash
     createToggle();
     createChat();
+    showChat();
 
+    remote.start(cli);
     registerHotkey();
     if (process.argv.includes('--snip')) snip.startSnip();
   });
@@ -62,6 +65,7 @@ if (needsX11) {
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('before-quit', () => {
     state.quitting = true;
+    remote.stop();
     cli.killCli(true);
     cli.purgeSnips(true);
   });

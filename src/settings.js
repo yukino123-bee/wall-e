@@ -2,6 +2,7 @@
 const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const P = require('./platform');
 
 const STYLE_PROMPT = 'Reply like a friendly human in plain, natural conversation. Do not use markdown: no asterisks, '
   + 'no bold or italics, no headings, no tables. Keep it short. Add an emoji now and then to show a reaction '
@@ -35,7 +36,11 @@ function stored() {
 function get(key) {
   const v = stored()[key];
   // An older settings.json can hold a partial modeAgents; fill the missing modes from the defaults.
-  if (key === 'modeAgents') return { ...DEFAULTS.modeAgents, ...(v || {}) };
+  if (key === 'modeAgents') {
+    const fallback = P.commandExists('claude') ? 'claude' : 'agy';
+    const defaults = { chat: fallback, research: 'agy', run: fallback, video: fallback };
+    return { ...defaults, ...(v || {}) };
+  }
   return v === undefined ? DEFAULTS[key] : v;
 }
 

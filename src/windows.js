@@ -1,6 +1,7 @@
 'use strict';
 const { BrowserWindow, screen } = require('electron');
 const path = require('path');
+const P = require('./platform');
 const settings = require('./settings');
 const { state } = require('./state');
 
@@ -30,9 +31,11 @@ function createToggle() {
     alwaysOnTop: true, show: false, webPreferences: webPrefs(),
   });
   state.toggleWin = win;
-  win.setAlwaysOnTop(true, 'screen-saver');
+  if (P.IS_MAC) win.setAlwaysOnTop(true, 'screen-saver');
+  else win.setAlwaysOnTop(true);
   win.loadFile(page('toggle.html'));
   win.once('ready-to-show', () => win.show());
+  win.webContents.once('did-finish-load', () => { if (!win.isDestroyed() && !win.isVisible()) win.show(); });
   win.on('closed', () => { state.toggleWin = null; });
 }
 
@@ -40,12 +43,13 @@ function createChat() {
   const win = new BrowserWindow({
     width: chatW(), height: chatH(), frame: false, resizable: false,
     maximizable: false, minimizable: false, fullscreenable: false,
-    skipTaskbar: true, alwaysOnTop: true, show: false,
+    skipTaskbar: false, alwaysOnTop: true, show: false,
     transparent: true, hasShadow: false, backgroundColor: '#00000000',
     webPreferences: { ...webPrefs(), backgroundThrottling: false }, // keep running while hidden
   });
   state.chatWin = win;
-  win.setAlwaysOnTop(true, 'screen-saver');
+  if (P.IS_MAC) win.setAlwaysOnTop(true, 'screen-saver');
+  else win.setAlwaysOnTop(true);
   win.loadFile(page('chat.html'));
   // Closing the panel only hides it, so the agent session keeps running.
   win.on('close', (e) => { if (!state.quitting) { e.preventDefault(); win.hide(); } });

@@ -1,13 +1,14 @@
 'use strict';
 // Chat IPC: sending messages to the selected agent, stopping, resetting.
 const { ipcMain } = require('electron');
+const P = require('./platform');
 const cli = require('./cli');
 const { showChat } = require('./windows');
 const settings = require('./settings');
 const { state, emit, fromWindow } = require('./state');
 
 let busy = false;
-let selectedAgent = 'claude';
+let selectedAgent = P.commandExists('claude') ? 'claude' : 'agy';
 
 function setToggleWorking(on) {
   const w = state.toggleWin;

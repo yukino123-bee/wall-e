@@ -4,6 +4,11 @@ const assert = require('node:assert/strict');
 const { tidy } = require('../renderer/tidy');
 const G = require('../src/geometry');
 const A = require('../src/agents');
+const M = require('../src/memory');
+const R = require('../src/remote');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
 
 test('tidy drops markdown but keeps code', () => {
   assert.equal(tidy('**Hello** world'), 'Hello world');
@@ -81,4 +86,44 @@ test('ansi stripper handles escape codes split across chunks', () => {
   assert.equal(strip('a\x1B[3'), 'a');
   assert.equal(strip('1mb\x1B[0m'), 'b');
   assert.equal(strip('plain'), 'plain');
+});
+
+test('memory module loads default, saves, adds notes, and builds prompt', () => {
+  const tmpFile = path.join(os.tmpdir(), `walle-test-memory-${Date.now()}.json`);
+  try {
+    const def = M.loadMemory(tmpFile);
+    assert.equal(def.identity.name, 'wall-e junior');
+    assert.equal(def.identity.role, 'buddy');
+
+    M.saveMemory({ identity: { name: 'wall-e junior', role: 'buddy' }, notes: ['hello'] }, tmpFile);
+    const loaded = M.loadMemory(tmpFile);
+    assert.deepEqual(loaded.notes, ['hello']);
+
+    M.addNote('new note', tmpFile);
+    assert.equal(M.loadMemory(tmpFile).notes.includes('new note'), true);
+
+    const prompt = M.getMemoryPrompt(tmpFile);
+    assert.match(prompt, /wall-e junior/);
+    assert.match(prompt, /new note/);
+  } finally {
+    try { fs.unlinkSync(tmpFile); } catch { /* ignore cleanup error */ }
+  }
+});
+
+test('remote module returns local ip and handles info request', async () => {
+  const ip = R.getLocalIp();
+  assert.equal(typeof ip, 'string');
+  assert.equal(ip.length > 0, true);
+
+  const testPort = 3334;
+  R.start(null, testPort);
+  try {
+    const res = await fetch(`http://127.0.0.1:${testPort}/api/info`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.name, 'wall-e junior');
+    assert.equal(data.port, testPort);
+  } finally {
+    R.stop();
+  }
 });
