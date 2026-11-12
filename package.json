@@ -1,0 +1,45 @@
+{
+  "name": "wall-e-2",
+  "productName": "Wall-e 2",
+  "version": "1.0.0",
+  "description": "Floating screen helper: snip, chat, and let an AI agent do the work.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/pure.test.js",
+    "lint": "eslint .",
+    "dist": "electron-builder"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "globals": "^17.13.0"
+  },
+  "build": {
+    "appId": "com.screenagent.app",
+    "productName": "Screen agent",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "rpm"
+      ],
+      "category": "Utility"
+    },
+    "mac": {
+      "target": "dmg"
+    }
+  }
+}

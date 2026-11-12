@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Wall-e
+Comment=Floating screen helper: snip, chat, and hand work to an agent
+Exec=/home/jed/screen-agent/node_modules/.bin/electron /home/jed/screen-agent
+Path=/home/jed/screen-agent
+Icon=camera-photo
+Terminal=false
+Categories=Utility;
+StartupWMClass=Screen agent
