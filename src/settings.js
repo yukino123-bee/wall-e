@@ -20,6 +20,8 @@ const DEFAULTS = {
   // Replies get slow as a conversation grows, so past this size the next message starts a fresh conversation. 0 = never.
   chatFreshAtTokens: 80000,
   skipPromptWarning: false, // true: never show the "turn off permission prompts" dialog
+  selectedAgent: '',
+  enabledSkills: [],
   stylePrompt: STYLE_PROMPT,
 };
 

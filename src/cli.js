@@ -12,6 +12,7 @@ const P = require('./platform');
 const log = require('./log');
 const settings = require('./settings');
 const memory = require('./memory');
+const skills = require('./skills');
 const { state, emit } = require('./state');
 
 const WORKDIR = process.env.AGENT_WORKDIR || path.join(os.homedir(), 'agent-workspace');
@@ -53,8 +54,11 @@ let chatGen = 0; // bumped by "New", so output from an older run is dropped
 let cliChild = null;
 let userStopped = false;
 
-// ---- agent list ----
-function loadAgents() {
+// ---- agent list & model auto-detection ----
+let detectedAgents = null;
+let detecting = false;
+
+function loadBaseAgents() {
   let user = null;
   try {
     const file = path.join(app.getPath('userData'), 'agents.json');
@@ -65,8 +69,62 @@ function loadAgents() {
   return A.mergeAgents(user);
 }
 
+function detectAgyModels(command) {
+  return new Promise((resolve) => {
+    let out = '';
+    let done = false;
+    const finish = (models) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(models);
+    };
+    const child = spawn(command, ['models'], {
+      shell: true, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const timer = setTimeout(() => { P.killTree(child); finish([]); }, 12000);
+    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
+    child.on('error', () => finish([]));
+    child.on('close', () => finish(A.parseAgyModels(out)));
+  });
+}
+
+async function refreshAgents() {
+  detecting = true;
+  try {
+    const base = loadBaseAgents();
+    const hasAgy = !!(base.agy && P.commandExists(base.agy.command));
+    const hasClaude = !!(base.claude && P.commandExists(base.claude.command));
+    const agyModels = hasAgy ? await detectAgyModels(base.agy.command) : [];
+    detectedAgents = A.buildDetectedAgents(base, {
+      hasAgy, hasClaude, agyModels, commandExists: P.commandExists,
+    });
+    log.info(`models detected: total=${Object.keys(detectedAgents).length} agy=${hasAgy ? agyModels.length : 'off'} claude=${hasClaude}`);
+    return agentList();
+  } finally {
+    detecting = false;
+  }
+}
+
+function isDetecting() { return detecting; }
+
+function loadAgents() {
+  if (detectedAgents) return detectedAgents;
+  const base = loadBaseAgents();
+  return A.buildDetectedAgents(base, {
+    hasAgy: !!(base.agy && P.commandExists(base.agy.command)),
+    hasClaude: !!(base.claude && P.commandExists(base.claude.command)),
+    agyModels: [],
+    commandExists: P.commandExists,
+  });
+}
+
+function listSkills() {
+  return skills.discoverSkills(skills.defaultSkillRoots(path.join(__dirname, '..'), WORKDIR));
+}
+
 function agentList() {
-  return Object.entries(loadAgents()).map(([id, def]) => ({ id, label: def.label }));
+  return Object.entries(loadAgents()).map(([id, def]) => ({ id, label: def.label, group: def.group || '' }));
 }
 
 // ---- conversation ids, kept across restarts until "New" ----
@@ -95,9 +153,10 @@ function clearSessions() {
 // ---- permission confirmation ----
 // The agents run with permission prompts off, so ask once per app run before the first use.
 async function confirmCli(id) {
-  if (confirmedCli.has(id) || settings.get('skipPromptWarning')) return true;
-  const agent = agentList().find((a) => a.id === id);
-  if (!agent) return false;
+  const def = loadAgents()[id];
+  if (!def) return false;
+  const key = def.command || id;
+  if (confirmedCli.has(key) || settings.get('skipPromptWarning')) return true;
   // The chat floats above everything; drop it below the dialog so the dialog is visible.
   if (state.chatWin) state.chatWin.setAlwaysOnTop(false);
   let response;
@@ -108,7 +167,7 @@ async function confirmCli(id) {
       buttons: ['Cancel', 'Turn off prompts'],
       defaultId: 0, cancelId: 0, noLink: true, checkboxLabel: "Don't ask again",
       title: 'Turn off permission prompts?',
-      message: `${agent.label.replace(/ \(no prompts\)$/, '')} will run without asking for permission.`,
+      message: `${(def.group || def.label).replace(/ \(no prompts\)$/, '')} will run without asking for permission.`,
       detail: 'It can create, change, and delete files and run commands anywhere this '
         + `${P.IS_WIN ? 'Windows account' : 'user account'} can, not only in the workspace folder, and it will not ask before doing so.`,
     }));
@@ -116,7 +175,7 @@ async function confirmCli(id) {
     if (state.chatWin && !state.chatWin.isDestroyed()) state.chatWin.setAlwaysOnTop(true, 'screen-saver');
   }
   if (response !== 1) return false;
-  confirmedCli.add(id);
+  confirmedCli.add(key);
   if (checkboxChecked) settings.update({ skipPromptWarning: true });
   return true;
 }
@@ -182,7 +241,11 @@ async function runCli(id, text, images, mode, retried) {
     prompt += '\n\nScreenshots of my screen (read these image files):\n' + saveSnips(images).join('\n') + '\n' + SNIP_NOTICE;
   }
   const about = selfInfo();
-  prompt = settings.get('stylePrompt') + ' ' + MODE_PROMPTS[mode] + (about ? ' ' + about : '') + '\n\n' + prompt;
+  const skillNote = skills.buildSkillPrompt(listSkills(), settings.get('enabledSkills'));
+  prompt = settings.get('stylePrompt') + ' ' + MODE_PROMPTS[mode]
+    + (about ? ' ' + about : '')
+    + (skillNote ? ' ' + skillNote : '')
+    + '\n\n' + prompt;
 
   // Both modes use the agent's full-permission arguments (background agents cannot ask, so a read-only mode just gets denied).
   const args = [...def.args];
@@ -325,5 +388,5 @@ async function runCli(id, text, images, mode, retried) {
 function getAgent(id) { return loadAgents()[id] || null; }
 
 module.exports = {
-  WORKDIR, SNIP_DIR, SNIP_NOTICE, getAgent, setSelfInfo, MODES, agentList, confirmCli, runCli, killCli, resetChat, currentGen, purgeSnips, ensureWorkdir, memory,
+  WORKDIR, SNIP_DIR, SNIP_NOTICE, getAgent, setSelfInfo, MODES, agentList, listSkills, refreshAgents, isDetecting, confirmCli, runCli, killCli, resetChat, currentGen, purgeSnips, ensureWorkdir, memory,
 };

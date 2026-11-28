@@ -8,13 +8,11 @@
 </head>
 <body>
 <header>
-  <div class="lights">
-    <button id="btnClose" class="light close" title="Close" aria-label="Close"></button>
-    <span class="light off"></span><span class="light off"></span>
-  </div>
   <div class="titles">
-    <div class="title">Wall-e 2</div>
-    <div class="state" id="state"><span class="dot"></span><span id="stateText">Idle</span></div>
+    <div class="titlebar">
+      <div class="title">Wall-e 2</div>
+      <div class="state" id="state"><span class="dot"></span><span id="stateText">Idle</span></div>
+    </div>
     <div class="folder" id="folder"></div>
   </div>
   <div class="hactions">
@@ -24,24 +22,26 @@
 </header>
 <div id="controls">
 <div class="agentrow">
-  <label for="agentSelect">Agent</label>
+  <label for="agentSelect">Model</label>
   <select id="agentSelect"></select>
+  <button id="btnRefreshAgents" class="icon refresh" title="Detect available models" aria-label="Detect available models">↻</button>
 </div>
-<div class="modes" role="radiogroup" aria-label="Mode">
-  <button class="mode" data-mode="chat" role="radio">Chat</button>
-  <button class="mode" data-mode="run" role="radio">Run</button>
-  <button class="mode" data-mode="research" role="radio">Research</button>
-  <button class="mode" data-mode="video" role="radio">Video</button>
+<div class="agentrow skillrow">
+  <label for="skillBtn">Skills</label>
+  <button id="skillBtn" class="skillbtn" type="button" aria-expanded="false">None selected</button>
+  <div id="skillPanel" class="skillpanel" hidden></div>
 </div>
 </div>
 <main id="messages"></main>
 <div id="activity" hidden></div>
 <div id="attachments" hidden></div>
 <footer>
-  <textarea id="input" rows="2" placeholder="Ask about your snip..."></textarea>
-  <div class="btncol">
-    <button id="btnStop" class="danger" hidden>Stop</button>
-    <button id="btnSend" class="primary send" title="Send" aria-label="Send">↑</button>
+  <div class="composer">
+    <textarea id="input" rows="2" placeholder="Ask a question, or ask about your snip..."></textarea>
+    <div class="btncol">
+      <button id="btnStop" class="danger" hidden>Stop</button>
+      <button id="btnSend" class="primary send" title="Send" aria-label="Send">↑</button>
+    </div>
   </div>
 </footer>
 <script src="tidy.js"></script>

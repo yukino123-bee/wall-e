@@ -28,6 +28,67 @@ const DEFAULT_CLI = {
 
 const LIST_FIELDS = ['args', 'continueArgs', 'newSessionArgs', 'resumeArgs'];
 
+const CLAUDE_MODELS = [
+  { id: 'sonnet', label: 'Claude Sonnet' },
+  { id: 'opus', label: 'Claude Opus' },
+  { id: 'haiku', label: 'Claude Haiku' },
+];
+
+// Parse `agy models` output (`<model-id>\t<Display Name>` per line).
+function parseAgyModels(output) {
+  const strip = createAnsiStripper();
+  const clean = strip(String(output || ''));
+  const seen = new Set();
+  const models = [];
+  for (const raw of clean.split(/\r?\n/)) {
+    const tab = raw.indexOf('\t');
+    if (tab < 1) continue;
+    const id = raw.slice(0, tab).trim();
+    const label = raw.slice(tab + 1).trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    models.push({ id, label: label || id });
+  }
+  return models;
+}
+
+// Build the selectable agent/model map from installed CLIs and discovered models.
+function buildDetectedAgents(baseAgents, { hasAgy, hasClaude, agyModels = [], commandExists } = {}) {
+  const out = {};
+  if (hasAgy && baseAgents.agy) {
+    if (agyModels.length) {
+      for (const m of agyModels) {
+        out[`agy:${m.id}`] = {
+          ...baseAgents.agy,
+          label: m.label,
+          group: 'Antigravity',
+          args: [...baseAgents.agy.args, '--model', m.id],
+        };
+      }
+    } else {
+      out.agy = { ...baseAgents.agy, label: 'Antigravity (Default)', group: 'Antigravity' };
+    }
+  }
+  if (hasClaude && baseAgents.claude) {
+    for (const m of CLAUDE_MODELS) {
+      out[`claude:${m.id}`] = {
+        ...baseAgents.claude,
+        label: m.label,
+        group: 'Claude Code',
+        args: [...baseAgents.claude.args, '--model', m.id],
+      };
+    }
+  }
+  for (const [id, def] of Object.entries(baseAgents)) {
+    if (id === 'agy' || id === 'claude') continue;
+    if (!commandExists || commandExists(def.command)) {
+      out[id] = { ...def, group: 'Custom' };
+    }
+  }
+  // If no known CLI is installed yet, fall back to the base list so the dropdown isn't empty.
+  return Object.keys(out).length ? out : baseAgents;
+}
+
 // Defaults, then the user's agents.json on top. `user` is the parsed file (or null).
 function mergeAgents(user) {
   const merged = {};
@@ -141,5 +202,6 @@ function timingNote(startMs, firstMs, endMs) {
 }
 
 module.exports = {
-  timingNote, DEFAULT_CLI, mergeAgents, usesSessionIds, fillId, describeTool, createStreamParser, createAnsiStripper,
+  timingNote, DEFAULT_CLI, CLAUDE_MODELS, mergeAgents, parseAgyModels, buildDetectedAgents,
+  usesSessionIds, fillId, describeTool, createStreamParser, createAnsiStripper,
 };

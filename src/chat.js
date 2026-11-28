@@ -1,14 +1,36 @@
 'use strict';
 // Chat IPC: sending messages to the selected agent, stopping, resetting.
 const { ipcMain } = require('electron');
-const P = require('./platform');
 const cli = require('./cli');
 const { showChat } = require('./windows');
 const settings = require('./settings');
 const { state, emit, fromWindow } = require('./state');
 
 let busy = false;
-let selectedAgent = P.commandExists('claude') ? 'claude' : 'agy';
+let selectedAgent = '';
+
+function pickValidAgent(agents) {
+  const list = agents || cli.agentList();
+  if (list.some((a) => a.id === selectedAgent)) return selectedAgent;
+  const saved = settings.get('selectedAgent');
+  if (saved && list.some((a) => a.id === saved)) {
+    selectedAgent = saved;
+    return selectedAgent;
+  }
+  selectedAgent = list[0] ? list[0].id : '';
+  return selectedAgent;
+}
+
+async function detectAndNotify() {
+  const agents = await cli.refreshAgents();
+  pickValidAgent(agents);
+  if (state.chatWin && !state.chatWin.isDestroyed()) {
+    state.chatWin.webContents.send('agents:updated', {
+      agents, selected: selectedAgent, detecting: false,
+    });
+  }
+  return { agents, selected: selectedAgent, detecting: false };
+}
 
 function setToggleWorking(on) {
   const w = state.toggleWin;
@@ -24,12 +46,35 @@ function newChat() {
 }
 
 function register() {
+  pickValidAgent();
+  detectAndNotify().catch(() => {});
+
   ipcMain.handle('app:info', (e) => {
     if (!fromWindow(e, state.chatWin)) return null;
+    const agents = cli.agentList();
+    pickValidAgent(agents);
+    const allSkills = cli.listSkills();
+    const validNames = new Set(allSkills.map((s) => s.name));
+    const enabledSkills = (settings.get('enabledSkills') || []).filter((n) => validNames.has(n));
     return {
-      workdir: cli.WORKDIR, agents: cli.agentList(), selected: selectedAgent,
+      workdir: cli.WORKDIR, agents, selected: selectedAgent,
+      detecting: cli.isDetecting(),
+      skills: allSkills, enabledSkills,
       hotkey: state.hotkeyOk ? settings.get('hotkey') : '', modeAgents: settings.get('modeAgents'),
     };
+  });
+
+  ipcMain.handle('skills:set', (e, names) => {
+    if (!fromWindow(e, state.chatWin)) return [];
+    const valid = new Set(cli.listSkills().map((s) => s.name));
+    const clean = Array.isArray(names) ? [...new Set(names.filter((n) => valid.has(n)))] : [];
+    settings.update({ enabledSkills: clean });
+    return clean;
+  });
+
+  ipcMain.handle('agents:refresh', async (e) => {
+    if (!fromWindow(e, state.chatWin)) return null;
+    return detectAndNotify();
   });
 
   ipcMain.handle('agent:select', async (e, id) => {
@@ -37,6 +82,7 @@ function register() {
     if (!cli.agentList().some((a) => a.id === id)) return { ok: false, id: selectedAgent };
     if (!(await cli.confirmCli(id))) return { ok: false, id: selectedAgent };
     selectedAgent = id;
+    settings.update({ selectedAgent: id });
     return { ok: true, id };
   });
 

@@ -2,15 +2,15 @@
 const $ = (id) => document.getElementById(id);
 const els = {
   folder: $('folder'), state: $('state'), stateText: $('stateText'), agent: $('agentSelect'),
+  refreshAgents: $('btnRefreshAgents'), skillBtn: $('skillBtn'), skillPanel: $('skillPanel'),
   messages: $('messages'), attachments: $('attachments'), input: $('input'),
   activity: $('activity'), send: $('btnSend'), stop: $('btnStop'),
 };
 
-let info = { agents: [] };
+let info = { agents: [], skills: [], enabledSkills: [] };
 let currentAgent = '';
+let enabledSkills = new Set();
 let attachments = [];
-let mode = 'chat';
-let runMode = 'chat';
 let busy = false;
 let cliBlock = null;
 let cliRaw = '';
@@ -34,38 +34,13 @@ function add(node) {
   return node;
 }
 
-const MODE_HINTS = {
-  chat: 'Ask a question, or ask about your snip...',
-  run: 'Tell me what to do or run...',
-  research: 'Ask about the code...',
-  video: 'Name the video and what to do with it...',
-};
-const WORKING_LABEL = { chat: 'Thinking', run: 'Working', research: 'Researching', video: 'Editing' };
-
-try { const saved = localStorage.getItem('mode'); if (saved in MODE_HINTS) mode = saved; } catch { /* storage unavailable */ }
-
-function setMode(next) {
-  mode = next;
-  try { localStorage.setItem('mode', mode); } catch { /* storage unavailable */ }
-  for (const b of document.querySelectorAll('button.mode')) b.setAttribute('aria-checked', String(b.dataset.mode === mode));
-  els.input.placeholder = MODE_HINTS[mode];
-  useModeAgent();
-}
-
-// Each mode has its own agent (settings.json "modeAgents"); switching modes switches the Agent box too.
-async function useModeAgent() {
-  const want = info.modeAgents && info.modeAgents[mode];
-  if (!want || want === currentAgent || !info.agents.some((a) => a.id === want)) return;
-  await pickAgent(want);
-}
-
 function refreshUi() {
   els.send.disabled = false;
   els.stop.hidden = !(busy && cliBlock);
 }
 
 function updateState() {
-  els.stateText.textContent = busy ? WORKING_LABEL[runMode] + '...' : 'Idle';
+  els.stateText.textContent = busy ? 'Thinking...' : 'Idle';
   els.state.classList.toggle('active', busy);
 }
 
@@ -169,11 +144,10 @@ function sendNext() {
   if (next) dispatch(next);
 }
 
-async function dispatch({ text, images, mode: sendMode }) {
+async function dispatch({ text, images }) {
   setBusy(true);
   try {
-    runMode = sendMode;
-    await window.api.send({ text, images, mode: sendMode });
+    await window.api.send({ text, images, mode: 'chat' });
   } catch (err) {
     add(el('div', 'msg error', String(err.message || err)));
     setBusy(false);
@@ -188,7 +162,7 @@ async function send() {
   attachments = [];
   renderAttachments();
   addUser(text, images);
-  enqueue({ text, images, mode });
+  enqueue({ text, images });
 }
 
 function enqueue(job) {
@@ -196,12 +170,29 @@ function enqueue(job) {
   dispatch(job);
 }
 
+function setDetecting(on) {
+  if (els.refreshAgents) els.refreshAgents.classList.toggle('spinning', !!on);
+}
+
 function fillAgents() {
   els.agent.textContent = '';
+  const groups = new Map();
   for (const a of info.agents) {
-    const o = el('option', null, a.label);
-    o.value = a.id;
-    els.agent.appendChild(o);
+    const g = a.group || '';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(a);
+  }
+  for (const [groupName, items] of groups) {
+    const parent = groupName ? document.createElement('optgroup') : els.agent;
+    if (groupName) {
+      parent.label = groupName;
+      els.agent.appendChild(parent);
+    }
+    for (const a of items) {
+      const o = el('option', null, a.label);
+      o.value = a.id;
+      parent.appendChild(o);
+    }
   }
   els.agent.value = currentAgent;
 }
@@ -224,18 +215,108 @@ function renderEmpty() {
   els.messages.appendChild(box);
 }
 
+function updateSkillBtn() {
+  const picked = Array.from(enabledSkills);
+  if (!picked.length) {
+    els.skillBtn.textContent = info.skills.length ? `None (${info.skills.length} available)` : 'No skills found';
+    els.skillBtn.title = 'Click to choose skills';
+  } else if (picked.length <= 2) {
+    els.skillBtn.textContent = picked.join(', ');
+    els.skillBtn.title = picked.join(', ');
+  } else {
+    els.skillBtn.textContent = `${picked.length} skills active`;
+    els.skillBtn.title = picked.join(', ');
+  }
+}
+
+async function toggleSkill(name) {
+  if (enabledSkills.has(name)) enabledSkills.delete(name); else enabledSkills.add(name);
+  const saved = await window.api.setSkills(Array.from(enabledSkills));
+  enabledSkills = new Set(saved);
+  renderSkills();
+}
+
+function renderSkills() {
+  els.skillPanel.textContent = '';
+  const list = info.skills || [];
+  if (!list.length) {
+    els.skillPanel.appendChild(el('div', 'sempty', 'No skills found'));
+    updateSkillBtn();
+    return;
+  }
+  for (const s of list) {
+    const row = el('div', 'srow');
+    if (s.description) row.title = s.description;
+    const left = el('span', 'sname', s.name);
+    if (s.source) left.appendChild(el('small', null, s.source));
+    const sw = el('button', 'switch');
+    sw.type = 'button';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', String(enabledSkills.has(s.name)));
+    sw.setAttribute('aria-label', s.name);
+    row.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleSkill(s.name);
+    });
+    row.append(left, sw);
+    els.skillPanel.appendChild(row);
+  }
+  updateSkillBtn();
+}
+
+function setSkillPanelOpen(open) {
+  els.skillPanel.hidden = !open;
+  els.skillBtn.setAttribute('aria-expanded', String(open));
+}
+
 async function init() {
   info = await window.api.getInfo();
   currentAgent = info.selected;
+  info.skills = info.skills || [];
+  enabledSkills = new Set(info.enabledSkills || []);
   els.folder.textContent = info.workdir.length > 30 ? '…' + info.workdir.slice(-29) : info.workdir;
   els.folder.title = info.workdir;
+  setDetecting(info.detecting);
   fillAgents();
+  renderSkills();
   refreshUi();
-  useModeAgent();
   renderEmpty();
 }
 
+els.skillBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setSkillPanelOpen(els.skillPanel.hidden);
+});
+document.addEventListener('click', (e) => {
+  if (!els.skillPanel.hidden && !els.skillPanel.contains(e.target) && e.target !== els.skillBtn) {
+    setSkillPanelOpen(false);
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !els.skillPanel.hidden) setSkillPanelOpen(false);
+});
+
 els.agent.addEventListener('change', () => pickAgent(els.agent.value));
+els.refreshAgents.addEventListener('click', async () => {
+  setDetecting(true);
+  try {
+    const res = await window.api.refreshAgents();
+    if (res) {
+      info.agents = res.agents;
+      currentAgent = res.selected;
+      fillAgents();
+    }
+  } finally {
+    setDetecting(false);
+  }
+});
+window.api.onAgentsUpdated((res) => {
+  if (!res) return;
+  info.agents = res.agents;
+  currentAgent = res.selected;
+  setDetecting(res.detecting);
+  fillAgents();
+});
 
 els.input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -299,7 +380,6 @@ window.addEventListener('drop', (e) => {
 els.send.addEventListener('click', send);
 els.stop.addEventListener('click', () => { queued = []; window.api.stop(); });
 $('btnSnip').addEventListener('click', () => window.api.startSnip());
-$('btnClose').addEventListener('click', () => window.api.closeChat());
 $('btnNew').addEventListener('click', () => window.api.newChat());
 
 window.api.onChatEvent(handleEvent);
@@ -318,6 +398,4 @@ window.api.onReset(() => {
   renderEmpty();
 });
 
-for (const b of document.querySelectorAll('button.mode')) b.addEventListener('click', () => setMode(b.dataset.mode));
-setMode(mode);
 init();

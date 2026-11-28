@@ -22,6 +22,9 @@ contextBridge.exposeInMainWorld('api', {
   // chat
   getInfo: () => ipcRenderer.invoke('app:info'),
   selectAgent: (id) => ipcRenderer.invoke('agent:select', id),
+  refreshAgents: () => ipcRenderer.invoke('agents:refresh'),
+  onAgentsUpdated: (cb) => on('agents:updated', cb),
+  setSkills: (names) => ipcRenderer.invoke('skills:set', names),
   send: (payload) => ipcRenderer.invoke('chat:send', payload),
   getFilePath: (file) => webUtils.getPathForFile(file),
   stop: () => ipcRenderer.send('chat:stop'),
