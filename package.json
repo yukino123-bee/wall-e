@@ -1,11 +1,12 @@
 {
   "name": "wall-e-2",
-  "productName": "Wall-e 2",
+  "productName": "LOQ",
   "version": "1.0.0",
   "description": "Floating screen helper: snip, chat, and let an AI agent do the work.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "build:windows-path": "cargo build --locked --release --manifest-path native/windows-path/Cargo.toml",
     "test": "node --test test/pure.test.js",
     "lint": "eslint .",
     "dist": "electron-builder"
@@ -20,14 +21,16 @@
   },
   "build": {
     "appId": "com.screenagent.app",
-    "productName": "Screen agent",
+    "productName": "LOQ",
     "files": [
       "main.js",
       "preload.js",
       "src/**",
       "renderer/**",
+      "native/windows-path/target/release/loq-windows-path.exe",
       "package.json"
     ],
+    "asarUnpack": ["native/windows-path/target/release/loq-windows-path.exe"],
     "win": {
       "target": "nsis"
     },

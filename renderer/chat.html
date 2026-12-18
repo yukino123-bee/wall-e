@@ -1,43 +1,64 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
-<title>Wall-e 2</title>
+<title>LOQ</title>
 <link rel="stylesheet" href="chat.css">
 </head>
 <body>
-<header>
-  <div class="titles">
+<div class="chat-chrome">
+  <header>
     <div class="titlebar">
-      <div class="title">Wall-e 2</div>
-      <div class="state" id="state"><span class="dot"></span><span id="stateText">Idle</span></div>
+      <img id="appTitle" class="wordmark" src="loq-wordmark.svg" alt="LOQ" width="74" height="26">
+      <div class="state" id="state" role="status"><span class="dot" aria-hidden="true"></span><span id="stateText">Idle</span></div>
     </div>
+    <button id="btnControls" class="hbtn controls-toggle chevron" type="button" aria-expanded="false" aria-controls="controls" title="Agent, model &amp; skills">
+      <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5m8 0h6"/></svg>
+      <span id="activeCli">Select CLI</span>
+    </button>
+  </header>
+  <div class="toolbar">
     <div class="folder" id="folder"></div>
+    <div class="hactions">
+      <button id="btnSnip" class="hbtn snip-action" type="button">
+        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m8 0h3a1 1 0 0 0 1-1v-3M9 12h6m-3-3v6"/></svg>
+        Snip
+      </button>
+      <button id="btnNew" class="hbtn new-action" type="button">
+        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        New chat
+      </button>
+    </div>
   </div>
-  <div class="hactions">
-    <button id="btnSnip" class="hbtn">Snip</button>
-    <button id="btnNew" class="hbtn">New</button>
+
+  <div id="controls" class="controls-dropdown" hidden>
+    <div class="provider-heading">
+      <span id="agentLabel" class="field-label">Agent</span>
+      <span id="agentStatus" role="status"></span>
+      <button id="btnRefreshAgents" class="icon refresh" type="button" title="Refresh agents and models" aria-label="Refresh agents and models" aria-disabled="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.4 8a7 7 0 0 1 11.5-2L20 9m-16 6 3.1 3a7 7 0 0 0 11.5-2"/></svg>
+      </button>
+    </div>
+    <div id="agentTabs" class="agent-tabs" role="group" aria-labelledby="agentLabel"></div>
+    <div class="agentrow">
+      <label class="field-label" for="agentSelect">Model</label>
+      <div class="model-field chevron"><select id="agentSelect"></select></div>
+    </div>
+    <div class="agentrow">
+      <span id="skillsLabel" class="field-label">Skills</span>
+      <button id="skillBtn" class="skillbtn chevron" type="button" aria-expanded="false" aria-controls="skillPanel" aria-labelledby="skillsLabel skillSelection"><span id="skillSelection">None selected</span></button>
+    </div>
+    <div id="skillPanel" class="skillpanel" hidden></div>
   </div>
-</header>
-<div id="controls">
-<div class="agentrow">
-  <label for="agentSelect">Model</label>
-  <select id="agentSelect"></select>
-  <button id="btnRefreshAgents" class="icon refresh" title="Detect available models" aria-label="Detect available models">↻</button>
 </div>
-<div class="agentrow skillrow">
-  <label for="skillBtn">Skills</label>
-  <button id="skillBtn" class="skillbtn" type="button" aria-expanded="false">None selected</button>
-  <div id="skillPanel" class="skillpanel" hidden></div>
-</div>
-</div>
+
 <main id="messages"></main>
 <div id="activity" hidden></div>
 <div id="attachments" hidden></div>
 <footer>
   <div class="composer">
-    <textarea id="input" rows="2" placeholder="Ask a question, or ask about your snip..."></textarea>
+    <textarea id="input" rows="2" aria-label="Message to LOQ" placeholder="Ask LOQ or describe a task…"></textarea>
     <div class="btncol">
       <button id="btnStop" class="danger" hidden>Stop</button>
       <button id="btnSend" class="primary send" title="Send" aria-label="Send">↑</button>

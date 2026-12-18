@@ -3,3 +3,8 @@ dist/
 *.log
 voice/venv/
 voice/*.onnx
+brain.json
+.rust-tools/
+/native/windows-path/target/
+target/
+tauri-app/graphify-out/cache/

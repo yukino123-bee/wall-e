@@ -34,6 +34,9 @@ contextBridge.exposeInMainWorld('api', {
   onToggleWorking: (cb) => on('toggle:working', cb),
   startSnip: () => ipcRenderer.send('snip:start'),
   onChatEvent: (cb) => on('chat:event', cb),
+  onAutoMessage: (cb) => on('chat:auto-message', cb),
+  onLoqComplete: (cb) => on('chat:loq-complete', cb),
+  revealPath: (targetPath) => ipcRenderer.invoke('shell:reveal', targetPath),
   onSnip: (cb) => on('chat:snip', cb),
   onReset: (cb) => on('chat:reset', cb),
 });

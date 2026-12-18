@@ -1,0 +1,58 @@
+.snip-root {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #000;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.snip-shot {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  pointer-events: none;
+}
+
+.snip-dim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .45);
+  pointer-events: none;
+}
+
+.snip-sel {
+  position: fixed;
+  box-sizing: border-box;
+  border: 1.5px dashed #c4c4c8;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45);
+  pointer-events: none;
+}
+
+.snip-label {
+  position: absolute;
+  left: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #c4c4c8;
+  color: #0a0a0b;
+  font: 12px/18px system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.snip-hint {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .65);
+  color: #fff;
+  font: 13px system-ui, sans-serif;
+  pointer-events: none;
+}

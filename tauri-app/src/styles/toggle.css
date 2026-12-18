@@ -1,0 +1,50 @@
+.toggle-root {
+  margin: 0;
+  width: 56px;
+  height: 56px;
+  position: relative;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+
+.toggle-btn {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid rgba(91, 141, 239, .48);
+  border-radius: 50%;
+  background: radial-gradient(120% 120% at 30% 20%, #243146, #101621 76%);
+  color: #f1f5fb;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .14);
+  cursor: pointer;
+  touch-action: none;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .14s ease;
+}
+
+.toggle-btn:hover {
+  background: radial-gradient(120% 120% at 30% 20%, #2d3e59, #141c2b 76%);
+  border-color: rgba(91, 141, 239, .88);
+  box-shadow: 0 6px 22px rgba(91, 141, 239, .34), inset 0 1px 0 rgba(255, 255, 255, .2);
+}
+
+.toggle-btn:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 1px; }
+.toggle-btn:active { transform: scale(.95); }
+.toggle-btn.working { color: #8ab4ff; }
+.toggle-btn.working::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px dashed currentColor;
+  border-radius: 50%;
+  animation: toggleSpin 1.4s linear infinite;
+}
+
+@keyframes toggleSpin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle-btn { transition: none; }
+  .toggle-btn.working::after { animation: none; }
+}

@@ -1,8 +1,8 @@
-# Wall-e 2 (minimal)
+# LOQ desktop assistant
 
 A small floating screen helper (Electron, plain JavaScript). Snip part of your screen, chat about it, and let a CLI agent (Claude Code or agy) answer.
 
-This is a stripped-down copy of Wall-e. It keeps only the floating button, the chat panel, snips and the agent. Voice, the mic, computer control, reminders, music, the self-upgrade loop, health watchers and the other extras were removed.
+LOQ is Buddy's floating coding assistant. It keeps only the floating button, the chat panel, snips and the agent. Voice, the mic, computer control, reminders, music, the self-upgrade loop, health watchers and the other extras were removed.
 
 ## Setup
 
@@ -15,6 +15,10 @@ This is a stripped-down copy of Wall-e. It keeps only the floating button, the c
 3. A round button appears at the bottom right of your main display. `claude` or `agy` must already work in your terminal and be logged in.
 
 Other scripts: `npm test` (unit tests), `npm run lint`, `npm run dist` (installer).
+
+On Windows, run `npm run build:windows-path` with Rust installed to build the
+helper that reads the system and user PATH. Build it before `npm run dist` to
+include it in the installer. LOQ falls back to PowerShell if the helper is unavailable.
 
 ## Usage
 

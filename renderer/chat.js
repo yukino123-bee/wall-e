@@ -1,14 +1,19 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const els = {
-  folder: $('folder'), state: $('state'), stateText: $('stateText'), agent: $('agentSelect'),
-  refreshAgents: $('btnRefreshAgents'), skillBtn: $('skillBtn'), skillPanel: $('skillPanel'),
+  folder: $('folder'), state: $('state'), stateText: $('stateText'),
+  agentTabs: $('agentTabs'), agent: $('agentSelect'),
+  btnControls: $('btnControls'), activeCli: $('activeCli'), controls: $('controls'),
+  refreshAgents: $('btnRefreshAgents'), agentStatus: $('agentStatus'),
+  skillBtn: $('skillBtn'), skillSelection: $('skillSelection'), skillPanel: $('skillPanel'),
   messages: $('messages'), attachments: $('attachments'), input: $('input'),
   activity: $('activity'), send: $('btnSend'), stop: $('btnStop'),
 };
 
 let info = { agents: [], skills: [], enabledSkills: [] };
 let currentAgent = '';
+let currentGroup = '';
+const lastModelByGroup = new Map();
 let enabledSkills = new Set();
 let attachments = [];
 let busy = false;
@@ -47,7 +52,12 @@ function updateState() {
 async function pickAgent(id) {
   const res = await window.api.selectAgent(id);
   currentAgent = res.id;
-  els.agent.value = currentAgent;
+  const picked = info.agents.find((a) => a.id === currentAgent);
+  if (picked) {
+    currentGroup = picked.group || 'Other';
+    lastModelByGroup.set(currentGroup, picked.id);
+  }
+  fillAgents();
   refreshUi();
   renderEmpty();
 }
@@ -144,10 +154,10 @@ function sendNext() {
   if (next) dispatch(next);
 }
 
-async function dispatch({ text, images }) {
+async function dispatch({ text, images, mode }) {
   setBusy(true);
   try {
-    await window.api.send({ text, images, mode: 'chat' });
+    await window.api.send({ text, images, mode: mode || 'chat' });
   } catch (err) {
     add(el('div', 'msg error', String(err.message || err)));
     setBusy(false);
@@ -162,7 +172,7 @@ async function send() {
   attachments = [];
   renderAttachments();
   addUser(text, images);
-  enqueue({ text, images });
+  enqueue({ text, images, mode: 'chat' });
 }
 
 function enqueue(job) {
@@ -171,28 +181,67 @@ function enqueue(job) {
 }
 
 function setDetecting(on) {
-  if (els.refreshAgents) els.refreshAgents.classList.toggle('spinning', !!on);
+  els.refreshAgents.setAttribute('aria-disabled', String(Boolean(on)));
+  if (on) setAgentStatus('Checking agents…');
+  else if (els.agentStatus.textContent === 'Checking agents…') setAgentStatus('');
+}
+
+function setAgentStatus(message, error = false) {
+  els.agentStatus.textContent = message;
+  els.agentStatus.toggleAttribute('data-error', error);
 }
 
 function fillAgents() {
-  els.agent.textContent = '';
   const groups = new Map();
   for (const a of info.agents) {
-    const g = a.group || '';
+    const g = a.group || 'Other';
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(a);
   }
+  const activeItem = info.agents.find((a) => a.id === currentAgent);
+  const cliName = activeItem?.group === 'Custom' ? activeItem.label : activeItem?.group || activeItem?.label;
+  els.activeCli.textContent = cliName || 'Select CLI';
+  if (activeItem) {
+    currentGroup = activeItem.group || 'Other';
+    lastModelByGroup.set(currentGroup, activeItem.id);
+  } else if (!groups.has(currentGroup)) {
+    currentGroup = groups.keys().next().value || '';
+  }
+
+  const focusedGroup = els.agentTabs.contains(document.activeElement) ? document.activeElement.textContent : '';
+  els.agentTabs.textContent = '';
   for (const [groupName, items] of groups) {
-    const parent = groupName ? document.createElement('optgroup') : els.agent;
-    if (groupName) {
-      parent.label = groupName;
-      els.agent.appendChild(parent);
-    }
-    for (const a of items) {
-      const o = el('option', null, a.label);
-      o.value = a.id;
-      parent.appendChild(o);
-    }
+    const tab = el('button', 'agent-tab', groupName);
+    tab.type = 'button';
+    tab.setAttribute('aria-pressed', String(groupName === currentGroup));
+    tab.title = `${groupName} (${items.length} model${items.length === 1 ? '' : 's'})`;
+    tab.addEventListener('click', () => {
+      if (groupName === currentGroup) return;
+      const remembered = lastModelByGroup.get(groupName);
+      const target = items.find((a) => a.id === remembered) || items[0];
+      pickAgent(target.id);
+    });
+    els.agentTabs.appendChild(tab);
+    if (groupName === focusedGroup) tab.focus();
+  }
+
+  els.agent.textContent = '';
+  const visibleItems = groups.get(currentGroup) || info.agents;
+  els.agent.disabled = !visibleItems.length;
+  if (!visibleItems.length) {
+    els.agentTabs.appendChild(el('div', 'agent-empty', 'No agents detected'));
+    els.agent.appendChild(el('option', null, 'No models available'));
+    return;
+  }
+  const parent = currentGroup ? document.createElement('optgroup') : els.agent;
+  if (currentGroup) {
+    parent.label = currentGroup;
+    els.agent.appendChild(parent);
+  }
+  for (const a of visibleItems) {
+    const o = el('option', null, a.label);
+    o.value = a.id;
+    parent.appendChild(o);
   }
   els.agent.value = currentAgent;
 }
@@ -216,15 +265,17 @@ function renderEmpty() {
 }
 
 function updateSkillBtn() {
-  const picked = Array.from(enabledSkills);
+  const list = info.skills || [];
+  const validNames = new Set(list.map((s) => s.name));
+  const picked = Array.from(enabledSkills).filter((n) => validNames.has(n));
   if (!picked.length) {
-    els.skillBtn.textContent = info.skills.length ? `None (${info.skills.length} available)` : 'No skills found';
+    els.skillSelection.textContent = list.length ? `None (${list.length} available)` : 'No skills found';
     els.skillBtn.title = 'Click to choose skills';
   } else if (picked.length <= 2) {
-    els.skillBtn.textContent = picked.join(', ');
+    els.skillSelection.textContent = picked.join(', ');
     els.skillBtn.title = picked.join(', ');
   } else {
-    els.skillBtn.textContent = `${picked.length} skills active`;
+    els.skillSelection.textContent = `${picked.length} skills active`;
     els.skillBtn.title = picked.join(', ');
   }
 }
@@ -237,6 +288,9 @@ async function toggleSkill(name) {
 }
 
 function renderSkills() {
+  const focusedSkill = els.skillPanel.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : '';
+  const scrollTop = els.skillPanel.scrollTop;
+  let focusedSwitch;
   els.skillPanel.textContent = '';
   const list = info.skills || [];
   if (!list.length) {
@@ -260,13 +314,22 @@ function renderSkills() {
     });
     row.append(left, sw);
     els.skillPanel.appendChild(row);
+    if (s.name === focusedSkill) focusedSwitch = sw;
   }
+  els.skillPanel.scrollTop = scrollTop;
+  focusedSwitch?.focus({ preventScroll: true });
   updateSkillBtn();
 }
 
 function setSkillPanelOpen(open) {
   els.skillPanel.hidden = !open;
   els.skillBtn.setAttribute('aria-expanded', String(open));
+}
+
+function setControlsOpen(open) {
+  els.controls.hidden = !open;
+  els.btnControls.setAttribute('aria-expanded', String(open));
+  if (!open) setSkillPanelOpen(false);
 }
 
 async function init() {
@@ -283,21 +346,37 @@ async function init() {
   renderEmpty();
 }
 
+els.btnControls.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setControlsOpen(els.controls.hidden);
+});
 els.skillBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   setSkillPanelOpen(els.skillPanel.hidden);
 });
 document.addEventListener('click', (e) => {
-  if (!els.skillPanel.hidden && !els.skillPanel.contains(e.target) && e.target !== els.skillBtn) {
+  if (!els.skillPanel.hidden && !els.skillPanel.contains(e.target) && !els.skillBtn.contains(e.target)) {
     setSkillPanelOpen(false);
+  }
+  if (!els.controls.hidden && !els.controls.contains(e.target) && !els.btnControls.contains(e.target)) {
+    setControlsOpen(false);
   }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !els.skillPanel.hidden) setSkillPanelOpen(false);
+  if (e.key === 'Escape') {
+    if (!els.skillPanel.hidden) {
+      setSkillPanelOpen(false);
+      els.skillBtn.focus();
+    } else if (!els.controls.hidden) {
+      setControlsOpen(false);
+      els.btnControls.focus();
+    }
+  }
 });
 
 els.agent.addEventListener('change', () => pickAgent(els.agent.value));
 els.refreshAgents.addEventListener('click', async () => {
+  if (els.refreshAgents.getAttribute('aria-disabled') === 'true') return;
   setDetecting(true);
   try {
     const res = await window.api.refreshAgents();
@@ -306,6 +385,9 @@ els.refreshAgents.addEventListener('click', async () => {
       currentAgent = res.selected;
       fillAgents();
     }
+    setAgentStatus(res ? 'Agents refreshed' : 'Refresh unavailable', !res);
+  } catch {
+    setAgentStatus('Refresh failed. Try again.', true);
   } finally {
     setDetecting(false);
   }
@@ -372,10 +454,12 @@ els.input.addEventListener('paste', async (e) => {
   }
   renderAttachments();
 });
-// Stop the window from opening a file that was dropped outside the input box
+// Stop the window from opening a file that was dropped outside the inputs
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => {
-  if (!els.input.contains(e.target)) e.preventDefault();
+  if (!els.input.contains(e.target)) {
+    e.preventDefault();
+  }
 });
 els.send.addEventListener('click', send);
 els.stop.addEventListener('click', () => { queued = []; window.api.stop(); });
@@ -383,6 +467,45 @@ $('btnSnip').addEventListener('click', () => window.api.startSnip());
 $('btnNew').addEventListener('click', () => window.api.newChat());
 
 window.api.onChatEvent(handleEvent);
+if (window.api.onAutoMessage) {
+  window.api.onAutoMessage((payload) => {
+    if (!payload || !payload.prompt) return;
+    const card = el('div', 'msg loq-alert');
+    card.appendChild(el('div', 'loq-alert-badge', 'LOQ tool error'));
+    card.appendChild(el('div', null, payload.summary || 'The LOQ tool reported an error.'));
+    add(card);
+    enqueue({ text: payload.prompt, images: [], mode: payload.mode || 'chat' });
+  });
+}
+if (window.api.onLoqComplete) {
+  window.api.onLoqComplete((payload) => {
+    if (!payload || !payload.notice) return;
+    const { notice } = payload;
+    const card = el('div', 'msg loq-done');
+    card.appendChild(el('div', 'loq-done-badge', notice.title || 'LOQ Finished'));
+    card.appendChild(el('div', 'loq-done-head', notice.headline));
+    if (Array.isArray(notice.locations) && notice.locations.length) {
+      const locWrap = el('div', 'loq-done-where');
+      locWrap.appendChild(el('span', 'loq-done-lbl', 'Where: '));
+      locWrap.appendChild(el('code', null, notice.locations.join('\n')));
+      card.appendChild(locWrap);
+    }
+    if (notice.summaryPreview) {
+      card.appendChild(el('div', 'loq-done-summary', notice.summaryPreview));
+    }
+    if (notice.openTarget && window.api.revealPath) {
+      const actions = el('div', 'actions');
+      const btn = el('button', 'loq-open-btn', 'Open in Explorer');
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        window.api.revealPath(notice.openTarget);
+      });
+      actions.appendChild(btn);
+      card.appendChild(actions);
+    }
+    add(card);
+  });
+}
 window.api.onSnip((url) => {
   attachments.push(url);
   renderAttachments();

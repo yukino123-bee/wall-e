@@ -38,6 +38,16 @@ function defaultSkillRoots(appDir, workdir) {
   ];
 }
 
+// Skills that belong on LOQ (content creation: Video, PowerPoint, Document, Image, prose) are excluded from Wall-e.
+const LOQ_CONTENT_SKILL_RE = /\b(video[- ]?edit|amv|ffmpeg|capcut|twixtor|scenepack|vfx|color[- ]?grad|subtitle|caption|motion[- ]?tile|beat[- ]?sync|powerpoint|pptx|slide[- ]?deck|docx|image[- ]?edit|humanizer|stop[- ]?slop|copywriting|blog[- ]?post)\b/i;
+
+function isLoqContentSkill(name, description, explicit) {
+  const cat = String(explicit || '').trim().toLowerCase();
+  if (cat === 'video' || cat === 'editor' || cat === 'slides' || cat === 'media' || cat === 'content') return true;
+  if (cat === 'chat' || cat === 'coding' || cat === 'dev') return false;
+  return LOQ_CONTENT_SKILL_RE.test(`${name} ${description}`);
+}
+
 function discoverSkills(roots) {
   const byName = new Map();
   for (const root of roots || []) {
@@ -52,9 +62,12 @@ function discoverSkills(roots) {
       const meta = parseSkillFrontmatter(raw);
       const name = (meta.name || ent.name).trim();
       if (!name || byName.has(name)) continue;
+      const description = (meta.description || '').trim();
+      if (isLoqContentSkill(name, description, meta.category)) continue;
       byName.set(name, {
         name,
-        description: (meta.description || '').trim(),
+        description,
+        category: 'coding',
         source: root.source || '',
         path: skillFile,
       });
@@ -69,7 +82,10 @@ function buildSkillPrompt(skills, enabledNames) {
   const picked = (skills || []).filter((s) => wanted.has(s.name));
   if (!picked.length) return '';
   const list = picked.map((s) => (s.path ? `${s.name} (${s.path})` : s.name)).join(', ');
-  return `Focus on these skills for this: ${list}. Read their SKILL.md instructions before proceeding.`;
+  return `Focus on these skills for this: ${list}. These are available guides, not a mandatory reading list. `
+    + 'For casual conversation and simple questions, reply directly without reading skill files. '
+    + 'For tasks, read only the SKILL.md guides relevant to the request, before applying them. '
+    + 'Keep planning and verification proportional to the task; use deeper checks when complexity or risk warrants them.';
 }
 
-module.exports = { parseSkillFrontmatter, defaultSkillRoots, discoverSkills, buildSkillPrompt };
+module.exports = { parseSkillFrontmatter, defaultSkillRoots, discoverSkills, buildSkillPrompt, isLoqContentSkill };

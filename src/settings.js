@@ -9,19 +9,22 @@ const STYLE_PROMPT = 'Reply like a friendly human in plain, natural conversation
   + '(for example \u{1F60A} \u{1F44D} \u{1F62E} \u{1F605}), but no more than one or two. '
   + 'Commands and code may go in backticks.';
 
-// Minimal Wall-e 2: only the floating button, the chat, snips and the agents. Everything here can be overridden in settings.json.
+// LOQ desktop assistant: only the floating button, the chat, snips and the agents. Everything here can be overridden in settings.json.
 const DEFAULTS = {
   hotkey: 'Control+Alt+S',
-  chatWidth: 400,
-  chatHeight: 580,
+  chatWidth: 420,
+  chatHeight: 620,
   // Which agent each mode switches to (the Agent box can still be changed by hand afterwards).
-  modeAgents: { chat: 'claude', research: 'agy', run: 'claude', video: 'claude' },
+  modeAgents: { chat: 'claude', research: 'agy', run: 'claude' },
   snipRetentionHours: 24,
   // Replies get slow as a conversation grows, so past this size the next message starts a fresh conversation. 0 = never.
   chatFreshAtTokens: 80000,
   skipPromptWarning: false, // true: never show the "turn off permission prompts" dialog
-  selectedAgent: '',
+  selectedAgent: 'agy:gemini-4-neon-medium',
   enabledSkills: [],
+  loqAutoFix: true,
+  loqNotifyOnComplete: true,
+  errorBridgePort: 47821,
   stylePrompt: STYLE_PROMPT,
 };
 
@@ -40,7 +43,7 @@ function get(key) {
   // An older settings.json can hold a partial modeAgents; fill the missing modes from the defaults.
   if (key === 'modeAgents') {
     const fallback = P.commandExists('claude') ? 'claude' : 'agy';
-    const defaults = { chat: fallback, research: 'agy', run: fallback, video: fallback };
+    const defaults = { chat: fallback, research: 'agy', run: fallback };
     return { ...defaults, ...(v || {}) };
   }
   return v === undefined ? DEFAULTS[key] : v;

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 154 54" fill="none">
+  <defs>
+    <mask id="ring" maskUnits="userSpaceOnUse" width="154" height="54">
+      <rect width="154" height="54" fill="white"/>
+      <path d="M66 54V26.5L41.8 12.5M66 26.5L90.2 12.5" stroke="black" stroke-width="4.6"/>
+    </mask>
+  </defs>
+  <path d="M2 5H13.5V37.5H36V48.5H2V5Z" fill="#f1f5fb"/>
+  <circle cx="66" cy="26.5" r="16.8" stroke="#f1f5fb" stroke-width="11.2" mask="url(#ring)"/>
+  <circle cx="121.5" cy="26.5" r="16.8" stroke="#f1f5fb" stroke-width="11.2"/>
+  <path d="m131 36 15.5 15.5" stroke="#f1f5fb" stroke-width="11.2"/>
+</svg>

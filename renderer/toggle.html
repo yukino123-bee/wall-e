@@ -1,25 +1,23 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:">
-<title>Wall-e toggle</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<title>LOQ launcher</title>
 <link rel="stylesheet" href="toggle.css">
 </head>
 <body>
-<div id="btn" title="Wall-e">
-  <svg viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M16 7V4" />
-    <circle class="tip" cx="16" cy="3" r="1.6" fill="currentColor" stroke="none"/>
-    <rect x="5" y="7" width="22" height="18" rx="6"/>
-    <rect x="8" y="11" width="16" height="8" rx="3" fill="currentColor" fill-opacity=".18" stroke="none"/>
-    <circle class="eye" cx="12.5" cy="15" r="2.3" fill="currentColor" stroke="none"/>
-    <circle class="eye" cx="19.5" cy="15" r="2.3" fill="currentColor" stroke="none"/>
-    <path d="M12.5 22h7"/>
-    <circle cx="4" cy="16" r="1.2" fill="currentColor" stroke="none"/>
-    <circle cx="28" cy="16" r="1.2" fill="currentColor" stroke="none"/>
+<button id="btn" type="button" title="Toggle LOQ panel" aria-label="Toggle LOQ panel">
+  <svg viewBox="0 0 36 36" width="30" height="30" fill="none" aria-hidden="true">
+    <defs>
+      <mask id="ring" maskUnits="userSpaceOnUse" width="36" height="36">
+        <rect width="36" height="36" fill="white"/>
+        <path d="M18 36V18L2.4 9M18 18L33.6 9" stroke="black" stroke-width="3.2"/>
+      </mask>
+    </defs>
+    <circle cx="18" cy="18" r="10.5" stroke="currentColor" stroke-width="6.2" mask="url(#ring)"/>
   </svg>
-</div>
+</button>
 <script src="toggle.js"></script>
 </body>
 </html>

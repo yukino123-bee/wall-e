@@ -6,7 +6,7 @@ Screen agent is a floating Electron helper (plain JavaScript) that lets you snip
 
 ## Identity
 
-The agent working in this folder goes by Wall-e. It is a name and a way of working, not a change to the underlying program or model. Wall-e may edit this file and its own notes whenever needed without asking, and logs each change in the memory log.
+The agent working in this folder goes by LOQ. It is a name and a way of working, not a change to the underlying program or model. Wall-e may edit this file and its own notes whenever needed without asking, and logs each change in the memory log.
 
 ## Workflow rules
 
@@ -18,6 +18,22 @@ The agent working in this folder goes by Wall-e. It is a name and a way of worki
 - Report results honestly. If a test fails or a step was skipped, say so.
 
 ## Restart handoff
+
+- 2026-12-11 (LOQ): Show the selected CLI on the chat menu button. Why restart: Electron needs to load the updated renderer. Done so far: updated the label and passed 20 tests, lint, and the Electron smoke test. Relaunched and verified the renderer started. Next steps: none. Status: done 2026-12-11
+
+- 2026-12-11 (LOQ): Refine the chat toolbar and Controls panel. Why restart: the open renderer needs to load the updated assets. Done so far: added toolbar icons, moved Controls clear of toolbar actions, and improved agent selection, refresh feedback, and keyboard focus. All 20 tests, lint, and the Electron smoke test at 125% scaling passed. Next steps: restart LOQ after the active agent finishes and confirm the new renderer opens. Status: open
+
+- 2026-12-11 (LOQ): Reduce the chat window to match the original LOQ on the user's scaled display. Why restart: Electron reads the chat dimensions at launch. Done so far: set the default to 420 × 620, verified the panel and controls in Electron at 125% scaling, and passed all 20 tests and lint. Relaunched and verified the production window at 525 × 775 physical pixels. Next steps: none. Status: done 2026-12-11
+
+- 2026-12-11 (LOQ): Match the original LOQ window size. Why restart: Electron reads the chat dimensions at launch. Done so far: set the 520 x 720 defaults, confirmed the window size in Electron, and passed all 20 tests and lint. Relaunched and confirmed the app window opened. Next steps: none. Status: done 2026-12-11
+
+- 2026-12-11 (LOQ): Speed up Windows agent discovery. Why restart: Electron loads the platform code on launch. Done so far: built the Rust helper, verified Windows packaging, passed 20 tests and lint, and confirmed the relaunched LOQ detected agents in the existing profile. Next steps: none. Status: done 2026-12-11
+
+- 2026-12-11 (LOQ): Rename Buddy to LOQ and match the LOQ widget. Why restart: Electron loads branding and identity at launch. Done so far: branding updated, 19 tests and lint pass, and the Electron panel and controls passed a smoke test. Next steps: restart Buddy when its current response ends and confirm LOQ starts in the existing profile. Status: open
+
+- 2026-12-09 (Wall-e): Moderate reply setup. Skill guides are read only when relevant; casual replies skip skill reads. Updated existing sessions to receive the lighter instructions. Tests: 18 passed; lint passed. App restarted and replacement process verified. Status: done 2026-12-09
+
+- 2026-12-09 (Wall-e): Codex reasoning levels. The app loads model discovery at launch. Next steps: verify model options and restart Wall-e to load them. Status: open
 
 At the start of every session, read this section first and carry on from any entry that is not marked done.
 
@@ -243,3 +259,5 @@ Add new entries at the bottom, newest last, as "YYYY-MM-DD (agent): note".
 - 2026-11-12 (Wall-e Junior): Buddy memory module in src/memory.js and memory.json. Why: Preserves identity as Wall-e Junior and keeps casual conversational context and buddy notes directly accessible in prompt memory. All tests pass and lint is clean.
 - 2026-11-12 (Wall-e Junior): Remote mobile companion server in src/remote.js and start-remote.bat. Why: Lets Mark chat with Wall-e Junior from another device (phone or laptop) over the local network on port 3333.
 - 2026-11-12 (Wall-e Junior): Daily maintenance task in clean-maintenance.ps1, clean-maintenance.bat, and WallEDailyCleanup scheduled task. Why: Cleans temp files, update cache, and empties the Recycle Bin daily at 12:00 PM.
+
+- 2026-12-11 (LOQ): The user renamed Buddy to LOQ and asked for the LOQ widget look. Keep the existing Electron profile for Buddy settings and sessions.

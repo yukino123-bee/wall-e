@@ -25,6 +25,10 @@ function finish(e) {
 }
 btn.addEventListener('pointerup', finish);
 btn.addEventListener('pointercancel', finish);
+btn.addEventListener('click', (e) => {
+  // Pointer clicks are handled above so a drag never toggles the panel.
+  if (e.detail === 0) window.api.toggleClick();
+});
 
 window.addEventListener('contextmenu', (e) => {
   e.preventDefault();

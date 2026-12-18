@@ -1,5 +1,5 @@
 'use strict';
-const { BrowserWindow, screen } = require('electron');
+const { BrowserWindow, Menu, screen } = require('electron');
 const path = require('path');
 const P = require('./platform');
 const settings = require('./settings');
@@ -19,10 +19,25 @@ function webPrefs() {
 }
 
 const page = (name) => path.join(__dirname, '..', 'renderer', name);
+const icon = page('loq-icon.png');
+
+function pinAboveFullscreen(win) {
+  if (!win || win.isDestroyed()) return;
+  win.setAlwaysOnTop(true, 'screen-saver');
+  if (typeof win.moveTop === 'function') win.moveTop();
+}
+
+function makeAlwaysOnTop(win) {
+  win.setAlwaysOnTop(true, 'screen-saver');
+  try {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  } catch { /* ignored where unsupported */ }
+}
 
 function createToggle() {
   const wa = screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
+    title: 'LOQ launcher', icon,
     width: TOGGLE_SIZE, height: TOGGLE_SIZE,
     x: wa.x + wa.width - TOGGLE_SIZE - 24,
     y: wa.y + wa.height - TOGGLE_SIZE - 24,
@@ -31,25 +46,87 @@ function createToggle() {
     alwaysOnTop: true, show: false, webPreferences: webPrefs(),
   });
   state.toggleWin = win;
-  if (P.IS_MAC) win.setAlwaysOnTop(true, 'screen-saver');
-  else win.setAlwaysOnTop(true);
+  makeAlwaysOnTop(win);
   win.loadFile(page('toggle.html'));
-  win.once('ready-to-show', () => win.show());
-  win.webContents.once('did-finish-load', () => { if (!win.isDestroyed() && !win.isVisible()) win.show(); });
-  win.on('closed', () => { state.toggleWin = null; });
+  win.once('ready-to-show', () => {
+    win.show();
+    pinAboveFullscreen(win);
+  });
+  win.webContents.once('did-finish-load', () => {
+    if (!win.isDestroyed() && !win.isVisible()) {
+      win.show();
+      pinAboveFullscreen(win);
+    }
+  });
+  // On Windows, browsers entering HTML5 fullscreen can push existing topmost windows behind them.
+  // Re-asserting screen-saver z-order without stealing focus keeps the floating button visible.
+  let topTimer = null;
+  if (P.IS_WIN) {
+    win.on('blur', () => { if (win.isVisible()) pinAboveFullscreen(win); });
+    topTimer = setInterval(() => {
+      if (win.isDestroyed()) return;
+      if (win.isVisible()) pinAboveFullscreen(win);
+      if (state.chatWin && !state.chatWin.isDestroyed() && state.chatWin.isVisible()) {
+        pinAboveFullscreen(state.chatWin);
+      }
+    }, 1000);
+  }
+  win.on('closed', () => {
+    if (topTimer) { clearInterval(topTimer); topTimer = null; }
+    state.toggleWin = null;
+  });
+}
+
+function attachContextMenu(win) {
+  win.webContents.on('context-menu', (_e, params) => {
+    const items = [];
+    if (params.misspelledWord) {
+      if (params.dictionarySuggestions.length) {
+        for (const suggestion of params.dictionarySuggestions) {
+          items.push({
+            label: suggestion,
+            click: () => win.webContents.replaceMisspelling(suggestion),
+          });
+        }
+      } else {
+        items.push({ label: 'No spelling suggestions', enabled: false });
+      }
+      items.push(
+        { type: 'separator' },
+        {
+          label: 'Add to dictionary',
+          click: () => win.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord),
+        },
+        { type: 'separator' },
+      );
+    }
+    if (params.isEditable) {
+      items.push(
+        { role: 'cut', enabled: params.editFlags.canCut },
+        { role: 'copy', enabled: params.editFlags.canCopy },
+        { role: 'paste', enabled: params.editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+      );
+    } else if (params.selectionText) {
+      items.push({ role: 'copy' });
+    }
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+  });
 }
 
 function createChat() {
   const win = new BrowserWindow({
+    title: 'LOQ', icon,
     width: chatW(), height: chatH(), frame: false, resizable: false,
     maximizable: false, minimizable: false, fullscreenable: false,
     skipTaskbar: false, alwaysOnTop: true, show: false,
     transparent: true, hasShadow: false, backgroundColor: '#00000000',
-    webPreferences: { ...webPrefs(), backgroundThrottling: false }, // keep running while hidden
+    webPreferences: { ...webPrefs(), backgroundThrottling: false, spellcheck: true }, // keep running while hidden
   });
   state.chatWin = win;
-  if (P.IS_MAC) win.setAlwaysOnTop(true, 'screen-saver');
-  else win.setAlwaysOnTop(true);
+  makeAlwaysOnTop(win);
+  attachContextMenu(win);
   win.loadFile(page('chat.html'));
   // Closing the panel only hides it, so the agent session keeps running.
   win.on('close', (e) => { if (!state.quitting) { e.preventDefault(); win.hide(); } });
@@ -62,10 +139,10 @@ function createChat() {
 function positionChat() {
   const { chatWin, toggleWin } = state;
   if (!chatWin || chatWin.isDestroyed() || !toggleWin || toggleWin.isDestroyed()) return;
-  const W = chatW();
-  const H = chatH();
   const tb = toggleWin.getBounds();
   const wa = screen.getDisplayMatching(tb).workArea;
+  const W = Math.min(chatW(), Math.max(360, wa.width - 32));
+  const H = Math.min(chatH(), Math.max(460, wa.height - 32));
   const gap = 8;
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
   const leftX = tb.x - gap - W;
@@ -89,6 +166,7 @@ function showChat() {
   const { chatWin } = state;
   if (!chatWin || chatWin.isDestroyed()) return;
   positionChat();
+  pinAboveFullscreen(chatWin);
   chatWin.show();
   chatWin.focus();
 }

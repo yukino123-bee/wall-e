@@ -7,14 +7,14 @@ const MEMORY_FILE = process.env.WALLE_MEMORY_PATH
 
 const DEFAULT_MEMORY = {
   identity: {
-    name: 'wall-e junior',
+    name: 'LOQ',
     role: 'buddy',
     homeBase: 'C:\\Users\\cagat\\Desktop\\Buddy',
     style: 'casual, friendly, natural conversation partner',
   },
   notes: [
     'User is my friend and buddy.',
-    'I talk casually and naturally as wall-e junior.',
+    'I talk casually and naturally as LOQ.',
     'I work in C:\\Users\\cagat\\Desktop\\Buddy, and my source code lives there (C:\\Users\\cagat\\Desktop\\Buddy\\wall-e).',
     'The user\'s system projects live in C:\\Users\\cagat\\Desktop\\Project.',
     'When the user says Clean, delete cache and temporary files to free up space and stop unnecessary background processes to minimize RAM usage.',
@@ -65,7 +65,7 @@ function addNote(note, filePath = MEMORY_FILE) {
 
 function getMemoryPrompt(filePath = MEMORY_FILE) {
   const mem = loadMemory(filePath);
-  const name = mem.identity?.name || 'wall-e junior';
+  const name = mem.identity?.name || DEFAULT_MEMORY.identity.name;
   const role = mem.identity?.role || 'buddy';
   const notes = Array.isArray(mem.notes) && mem.notes.length ? mem.notes.join(' ') : '';
   return `Memory: Your name is ${name}, the user's ${role}. ${notes}`.trim();
